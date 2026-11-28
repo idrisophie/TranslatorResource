@@ -1,31 +1,20 @@
-HELP.md
-target/
+# Java / Maven (backend)
+translator-backend/target/
+*.class
+*.jar
+*.log
 
-
-### IntelliJ IDEA ###
-.idea
-*.iws
+# IDE
+.idea/
 *.iml
-*.ipr
-
-
-# Environment files - Secrets
-.env
-.env.*
-!.env.example
-
-# Maven build
-**/target/
-
-### NetBeans ###
-/nbproject/private/
-/nbbuild/
-/dist/
-/nbdist/
-/.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
 .vscode/
+.DS_Store
+
+# Node / React (frontend)
+translator-react/node_modules/
+translator-react/dist/
+npm-debug.log*
+
+# Secrets (ne jamais commiter de cle)
+*.env
+.env*

@@ -3,8 +3,14 @@ package org.idrisophie.translatorResource.service;
 import org.idrisophie.translatorResource.dto.TranslationRequest;
 import org.idrisophie.translatorResource.dto.TranslationResponse;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -12,17 +18,13 @@ import java.util.Map;
 @Service
 public class GeminiTranslationService {
 
-    private final WebClient webClient;
+    private final RestTemplate restTemplate = new RestTemplate();
 
     @Value("${gemini.api.url}")
     private String geminiApiUrl;
 
     @Value("${gemini.api.key}")
     private String geminiApiKey;
-
-    public GeminiTranslationService(WebClient.Builder webClientBuilder) {
-        this.webClient = webClientBuilder.build();
-    }
 
     public TranslationResponse translate(TranslationRequest request) {
         String prompt = buildPrompt(request);
@@ -33,12 +35,21 @@ public class GeminiTranslationService {
                 )
         );
 
-        Map<?, ?> geminiResponse = webClient.post()
-                .uri(geminiApiUrl + "?key=" + geminiApiKey)
-                .bodyValue(body)
-                .retrieve()
-                .bodyToMono(Map.class)
-                .block();
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(body, headers);
+
+        String url = geminiApiUrl + "?key=" + geminiApiKey;
+
+        Map<?, ?> geminiResponse;
+        try {
+            geminiResponse = restTemplate.postForObject(url, entity, Map.class);
+        } catch (RestClientException e) {
+            // Gemini indisponible (503), quota depasse (429), mauvaise cle (400/403)...
+            // On renvoie une erreur HTTP claire au client au lieu d'un 500 generique.
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Service Gemini indisponible : " + e.getMessage(), e);
+        }
 
         String translated = extractText(geminiResponse);
 
@@ -60,7 +71,8 @@ public class GeminiTranslationService {
     @SuppressWarnings("unchecked")
     private String extractText(Map<?, ?> response) {
         if (response == null) {
-            return "";
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Reponse vide de Gemini");
         }
         try {
             List<Map<String, Object>> candidates = (List<Map<String, Object>>) response.get("candidates");
@@ -68,7 +80,8 @@ public class GeminiTranslationService {
             List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
             return ((String) parts.get(0).get("text")).trim();
         } catch (Exception e) {
-            return "Erreur lors de l'extraction de la traduction : " + e.getMessage();
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Format de reponse Gemini inattendu", e);
         }
     }
 }

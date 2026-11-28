@@ -14,6 +14,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.config.Customizer;
+import org.springframework.http.HttpMethod;
+import static org.springframework.security.config.Customizer.withDefaults;
 @Configuration
 public class SecurityConfig {
 
@@ -42,31 +44,20 @@ public class SecurityConfig {
 
     // Configuration de la securite HTTP
 
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-                .authorizeHttpRequests(auth -> auth
-                        // Swagger UI et documentation accessibles sans authentification
-                        .requestMatchers(
-                                "/swagger-ui.html",
-                                "/swagger-ui/**",
-                                "/v3/api-docs/**"
-                        ).permitAll()
-                        // API de traduction protegee
-                        .requestMatchers(
-                                "/api/translate",
-                                "/api/translate/**"
-                        ).authenticated()
-                        // Autres routes publiques
-                        .anyRequest().permitAll()
-                )
-                .httpBasic(Customizer.withDefaults());
+   @Bean
+   public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    http
+            .csrf(csrf -> csrf.disable())
+            .cors(withDefaults())
+            .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                    .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                    .requestMatchers("/api/translate/**").authenticated()
+                    .anyRequest().permitAll()
+            )
+            .httpBasic(basic -> {});
 
-        return http.build();
-    }
+    return http.build();
+}
 
 }
