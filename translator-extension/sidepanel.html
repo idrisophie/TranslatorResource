@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Darija Translator Studio</title>
+    <style>
+        :root {
+          --bg-dark: #060a17;
+          --bg-card: rgba(15, 23, 52, 0.85);
+          --bg-input: rgba(9, 15, 36, 0.9);
+          --border: rgba(139, 92, 246, 0.25);
+          --border-focus: #8b5cf6;
+          --text-main: #f1f5f9;
+          --text-muted: #94a3b8;
+          --violet: #7c3aed;
+          --violet-bright: #9333ea;
+          --blue-glow: #38bdf8;
+          --danger: #fb7185;
+          --success: #34d399;
+        }
+
+        * {
+          box-sizing: border-box;
+        }
+
+        body {
+          margin: 0;
+          padding: 16px;
+          min-height: 100vh;
+          font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+          color: var(--text-main);
+          background:
+            radial-gradient(circle at 15% 0%, rgba(124, 58, 237, 0.28), transparent 45%),
+            radial-gradient(circle at 90% 15%, rgba(56, 189, 248, 0.16), transparent 40%),
+            linear-gradient(180deg, #070c1d 0%, #050814 100%);
+        }
+
+        .header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 14px;
+        }
+
+        .brand {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+
+        .badge-icon {
+          width: 34px;
+          height: 34px;
+          border-radius: 10px;
+          display: grid;
+          place-items: center;
+          font-weight: 700;
+          font-size: 13px;
+          color: #fff;
+          background: linear-gradient(135deg, #6d28d9, #2563eb);
+          box-shadow: 0 0 18px rgba(124, 58, 237, 0.45);
+        }
+
+        h1 {
+          margin: 0;
+          font-size: 15px;
+          font-weight: 600;
+          letter-spacing: 0.2px;
+        }
+
+        .subtitle {
+          font-size: 11px;
+          color: var(--text-muted);
+        }
+
+        .toggle-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 6px 10px;
+          border-radius: 999px;
+          background: rgba(124, 58, 237, 0.16);
+          border: 1px solid rgba(167, 139, 250, 0.35);
+          color: #ddd6fe;
+          font-size: 11px;
+          font-weight: 600;
+          cursor: pointer;
+          user-select: none;
+        }
+
+        .toggle-pill input {
+          accent-color: #8b5cf6;
+          cursor: pointer;
+          margin: 0;
+        }
+
+        .card {
+          background: var(--bg-card);
+          border: 1px solid var(--border);
+          border-radius: 14px;
+          padding: 12px;
+          margin-bottom: 12px;
+          backdrop-filter: blur(10px);
+          box-shadow: 0 10px 25px rgba(2, 6, 23, 0.45);
+        }
+
+        label {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          font-size: 11px;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.6px;
+          color: #c4b5fd;
+          margin-bottom: 6px;
+        }
+
+        textarea, input[type="text"], input[type="password"] {
+          width: 100%;
+          border-radius: 10px;
+          border: 1px solid rgba(148, 163, 184, 0.2);
+          background: var(--bg-input);
+          color: var(--text-main);
+          font-family: inherit;
+          font-size: 13px;
+          padding: 10px;
+          transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        textarea:focus, input:focus {
+          outline: none;
+          border-color: var(--border-focus);
+          box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22);
+        }
+
+        textarea {
+          min-height: 84px;
+          resize: vertical;
+          line-height: 1.45;
+        }
+
+        .actions {
+          display: flex;
+          gap: 8px;
+          margin-top: 10px;
+        }
+
+        button {
+          border: 1px solid rgba(148, 163, 184, 0.22);
+          border-radius: 10px;
+          padding: 9px 12px;
+          font-size: 13px;
+          font-weight: 600;
+          color: var(--text-main);
+          background: rgba(30, 41, 82, 0.75);
+          cursor: pointer;
+          transition: transform 0.12s, background 0.2s, border-color 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+          background: rgba(49, 46, 129, 0.85);
+          border-color: rgba(167, 139, 250, 0.5);
+        }
+
+        button:active:not(:disabled) {
+          transform: scale(0.98);
+        }
+
+        button:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        button.primary {
+          flex: 1;
+          border: none;
+          background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 60%, #2563eb 100%);
+          box-shadow: 0 6px 20px rgba(109, 40, 217, 0.45);
+        }
+
+        button.primary:hover:not(:disabled) {
+          background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 60%, #3b82f6 100%);
+        }
+
+        .status-bar {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          min-height: 20px;
+          font-size: 12px;
+          color: var(--text-muted);
+          margin-bottom: 8px;
+        }
+
+        .dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+          background: var(--blue-glow);
+          box-shadow: 0 0 10px var(--blue-glow);
+          flex-shrink: 0;
+        }
+
+        .dot.loading {
+          background: #c084fc;
+          box-shadow: 0 0 12px #c084fc;
+          animation: pulse 1s infinite;
+        }
+
+        .dot.ok {
+          background: var(--success);
+          box-shadow: 0 0 10px var(--success);
+        }
+
+        .dot.err {
+          background: var(--danger);
+          box-shadow: 0 0 10px var(--danger);
+        }
+
+        @keyframes pulse {
+          0%, 100% { transform: scale(1); opacity: 1; }
+          50% { transform: scale(1.35); opacity: 0.55; }
+        }
+
+        .result-box {
+          min-height: 78px;
+          padding: 12px;
+          border-radius: 10px;
+          background: linear-gradient(145deg, rgba(24, 18, 56, 0.9), rgba(11, 22, 54, 0.9));
+          border: 1px solid rgba(167, 139, 250, 0.28);
+          font-size: 16px;
+          line-height: 1.65;
+          color: #f8fafc;
+          white-space: pre-wrap;
+          direction: rtl;
+          text-align: right;
+        }
+
+        .error-msg {
+          margin-top: 8px;
+          font-size: 12px;
+          color: var(--danger);
+          white-space: pre-wrap;
+        }
+
+        details {
+          margin-top: 12px;
+          background: rgba(13, 20, 46, 0.7);
+          border: 1px solid rgba(148, 163, 184, 0.16);
+          border-radius: 12px;
+          padding: 10px 12px;
+        }
+
+        summary {
+          cursor: pointer;
+          font-size: 12px;
+          font-weight: 600;
+          color: #93c5fd;
+        }
+
+        details label {
+          margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="header">
+    <div class="brand">
+        <div class="badge-icon">EN→DZ</div>
+        <div>
+            <h1>Darija Translator</h1>
+            <div class="subtitle">Spring Boot · Gemini · Side Panel</div>
+        </div>
+    </div>
+
+    <label class="toggle-pill" title="Traduire automatiquement dès la sélection à la souris">
+        <input id="autoTranslateToggle" type="checkbox" checked />
+        <span>Auto</span>
+    </label>
+</div>
+
+<div class="card">
+    <label for="sourceText">
+        <span>Texte source (Anglais)</span>
+        <span id="charCount" style="color: var(--text-muted); font-weight: 400;">0 car.</span>
+    </label>
+    <textarea id="sourceText" placeholder="Sélectionnez un texte sur la page à la souris, il se traduira automatiquement..."></textarea>
+
+    <div class="actions">
+        <button id="translateBtn" class="primary" type="button">Traduire</button>
+        <button id="speakBtn" type="button" title="Lire la traduction">Écouter</button>
+        <button id="clearBtn" type="button" title="Effacer">Effacer</button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="status-bar">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Prêt — sélectionnez du texte sur la page</span>
+    </div>
+
+    <label for="resultBox"><span>Traduction Darija</span></label>
+    <div id="resultBox" class="result-box"></div>
+    <div id="errorBox" class="error-msg"></div>
+</div>
+
+<details>
+    <summary>Configuration API &amp; Basic Auth</summary>
+    <label for="apiUrl">Endpoint POST</label>
+    <input id="apiUrl" type="text" value="http://localhost:8080/api/translate" />
+
+    <label for="username">Utilisateur</label>
+    <input id="username" type="text" value="translator" />
+
+    <label for="password">Mot de passe</label>
+    <input id="password" type="password" value="translator123" />
+</details>
+
+<script src="sidepanel.js"></script>
+</body>
+</html>
