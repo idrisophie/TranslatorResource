@@ -11,8 +11,9 @@ translator-backend/target/
 .DS_Store
 
 # Node / React (frontend)
-translator-react/node_modules/
-translator-react/dist/
+translator-frontend/node_modules/
+translator-frontend/dist/
+*/node_modules/
 npm-debug.log*
 
 # Secrets (ne jamais commiter de cle)
