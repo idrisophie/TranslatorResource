@@ -1,0 +1,35 @@
+services:
+  backend:
+    build:
+      context: ./translator-backend
+      dockerfile: Dockerfile
+    container_name: translator-backend
+    ports:
+      - "8080:8080"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.0-flash}
+      APP_USER: ${APP_USER:-translator}
+      APP_PASSWORD: ${APP_PASSWORD:-translator123}
+    restart: unless-stopped
+    networks:
+      - translator-net
+
+  frontend:
+    build:
+      context: ./translator-frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8080}
+    container_name: translator-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - translator-net
+
+networks:
+  translator-net:
+    driver: bridge
