@@ -1,34 +1,23 @@
 ```markdown
 # Translator Resources — LLM-Powered Translation Service (English → Moroccan Darija)
 
-[![Java](https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white)](https://openjdk.org/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-6DB33F?logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![React](https://img.shields.io/badge/React-Vite-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Chrome Extension](https://img.shields.io/badge/Chrome%20Extension-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/mv3/)
-[![Docker](https://img.shields.io/badge/Docker-Multi--Stage%20%26%20Compose-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
-[![Google Gemini](https://img.shields.io/badge/LLM-Google%20Gemini-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
-
-A production-oriented RESTful translation platform powered by **Google Gemini** that translates English text into **Moroccan Arabic Dialect (Darija)**. Designed around a multi-client architecture (React web application and Chrome Manifest V3 Side Panel extension) and packaged with multi-stage Docker builds.
-
-Developed as part of the **Generative AI** coursework in the **Master's in Software Quality (MQL)** program at the **Faculty of Sciences Dhar El Mahraz (FSDM), Fès**, under the supervision of **Pr. El Habib Nfaoui**.
-
 ---
 
 ## Table of Contents
 
-1. [Overview & Key Features](#overview--key-features)
-2. [System Architecture](#system-architecture)
-3. [Repository Structure](#repository-structure)
-4. [Technology Stack](#technology-stack)
-5. [Prerequisites](#prerequisites)
-6. [Configuration & Environment Variables](#configuration--environment-variables)
-7. [Getting Started — Local Execution](#getting-started--local-execution)
-8. [Chrome Extension Setup (Manifest V3)](#chrome-extension-setup-manifest-v3)
-9. [Containerization & Docker Deployment](#containerization--docker-deployment)
-10. [API Reference](#api-reference)
-11. [Quality Assurance & Testing](#quality-assurance--testing)
-12. [Security & Production Considerations](#security--production-considerations)
-13. [Academic Context & Author](#academic-context--author)
+1. Overview & Key Features
+2. System Architecture
+3. Repository Structure
+4. Technology Stack
+5. Prerequisites
+6. Configuration & Environment Variables
+7. Getting Started — Local Execution
+8. Chrome Extension Setup (Manifest V3)
+9. Containerization & Docker Deployment
+10. API Reference
+11. Quality Assurance & Testing
+12. Security & Production Considerations
+13. Academic Context & Author
 
 ---
 
