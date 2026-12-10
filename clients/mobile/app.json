@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Darija Translator",
+    "slug": "darija-translator",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": ["android", "ios"],
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#f8fafc"
+    }
+  }
+}
