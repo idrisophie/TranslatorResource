@@ -47,7 +47,6 @@ export default function App() {
 
   return (
     <div style={{ maxWidth: 600, margin: '40px auto', fontFamily: 'sans-serif' }}>
-      <h1>Traducteur Anglais → Darija (Gemini)</h1>
       <form onSubmit={handleTranslate}>
         <textarea
           rows={5}

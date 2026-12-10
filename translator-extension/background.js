@@ -1,23 +1,57 @@
 const MENU_ID = "translate-selection-darija";
 
+chrome.sidePanel
+  .setPanelBehavior({ openPanelOnActionClick: true })
+  .catch(() => {});
+
+async function injectContentScriptIntoOpenTabs() {
+  try {
+    const tabs = await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] });
+    for (const tab of tabs) {
+      if (!tab.id) continue;
+      chrome.scripting
+        .executeScript({
+          target: { tabId: tab.id, allFrames: true },
+          files: ["content.js"]
+        })
+        .catch(() => {});
+    }
+  } catch {
+    // Ignore if tabs query fails
+  }
+}
+
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: MENU_ID,
-    title: "Traduire en Darija",
-    contexts: ["selection"]
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: MENU_ID,
+      title: "Traduire en Darija",
+      contexts: ["selection"]
+    });
   });
+  injectContentScriptIntoOpenTabs();
 });
 
 async function queueTranslation(text, openPanel = false, windowId = undefined) {
   const clean = (text || "").trim();
   if (!clean) return;
 
+  const payload = {
+    text: clean,
+    timestamp: Date.now()
+  };
+
   await chrome.storage.session.set({
-    pendingTranslation: {
-      text: clean,
-      timestamp: Date.now()
-    }
+    pendingTranslation: payload
   });
+
+  // Notifie directement le side panel s'il est déjà ouvert
+  chrome.runtime
+    .sendMessage({
+      type: "TRANSLATE_NOW",
+      ...payload
+    })
+    .catch(() => {});
 
   if (openPanel && windowId !== undefined) {
     try {
