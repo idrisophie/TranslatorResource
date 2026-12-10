@@ -1,379 +1,350 @@
-```markdown
-# Translator Resources — LLM-Powered Translation Service (English → Moroccan Darija)
+# Darija Translator : service REST de traduction EN → Darija par LLM
 
----
+Service REST qui traduit un texte anglais en Darija marocain à l'aide d'un LLM (Google Gemini en ligne, ou Ollama en local). Le projet est un Mini Projet du Master Qualité de Logiciel (MQL), FSDM, Fès, encadré par Pr. El Habib Nfaoui.
 
-## Table of Contents
+Le backend est une API Spring Boot protégée par HTTP Basic. Il est consommé par une extension Chrome, une application web React, des clients PHP et Python, et une application mobile React Native (Expo).
 
-1. Overview & Key Features
-2. System Architecture
-3. Repository Structure
-4. Technology Stack
-5. Prerequisites
-6. Configuration & Environment Variables
-7. Getting Started — Local Execution
-8. Chrome Extension Setup (Manifest V3)
-9. Containerization & Docker Deployment
-10. API Reference
-11. Quality Assurance & Testing
-12. Security & Production Considerations
-13. Academic Context & Author
+## Fonctionnalités
 
----
+- Traduction EN → Darija via `POST /api/translate`
+- Authentification HTTP Basic (identifiants hors du code)
+- Choix du LLM par configuration : `gemini` (en ligne) ou `ollama` (local)
+- Documentation interactive avec Swagger UI
+- Extension Chrome (Manifest V3) : traduction de la sélection, dictée vocale, lecture à voix haute
+- Clients PHP, Python (avec tests), React Native (avec tests)
+- Déploiement du backend et d'Ollama avec Docker Compose
 
-## Overview & Key Features
+## Architecture
 
-- **Context-Aware Darija Translation:** Translates standard English sentences, idiomatic expressions, and long paragraphs into natural Moroccan Darija via Google Gemini.
-- **Secured REST API:** Stateless Spring Boot backend protected with HTTP Basic Authentication and request payload validation (`jakarta.validation`).
-- **Multi-Client Ecosystem:**
-  - **Web Application (`translator-frontend`):** Responsive React + Vite client for interactive translation workflows.
-  - **Browser Extension (`translator-extension`):** Chrome Manifest V3 extension with a persistent Side Panel for instant in-browser translation while browsing.
-- **Container-Ready Delivery:** Multi-stage Dockerfiles (Maven/JDK → lightweight JRE runtime; Node/Vite → Nginx static server) with dedicated `.dockerignore` policies for lean, reproducible images.
+```mermaid
+flowchart LR
+  subgraph Clients
+    EXT[Extension Chrome<br/>Manifest V3]
+    MOB[App mobile<br/>Expo / React Native]
+    WEB[Web React<br/>Vite]
+    PHP[Client PHP<br/>index.php]
+    PY[Client Python<br/>CLI]
+  end
 
----
+  subgraph Serveur["Serveur Spring Boot (port 8080)"]
+    SEC[Spring Security<br/>Basic Auth]
+    RES[TranslatorResource<br/>POST /api/translate<br/>GET /api/translate/quick]
+    PROV{{TranslationProvider<br/>llm.provider}}
+    GEM[GeminiTranslationService]
+    OLL[OllamaTranslationService]
+    DOC[Swagger UI<br/>springdoc]
+  end
 
-## System Architecture
+  subgraph Externe["LLM"]
+    GAPI[(API Gemini<br/>Google Cloud)]
+    OLLAMA[(Ollama<br/>modèle local)]
+  end
 
-```text
-┌──────────────────────────────────────────────────────────────────────┐
-│                         CLIENT LAYER                                 │
-│                                                                      │
-│   ┌─────────────────────────┐      ┌─────────────────────────────┐   │
-│   │  React Web Application  │      │   Chrome Extension (MV3)    │   │
-│   │   (Vite / Nginx :80)    │      │   (Side Panel / Background) │   │
-│   └────────────┬────────────┘      └──────────────┬──────────────┘   │
-└────────────────┼──────────────────────────────────┼──────────────────┘
-                 │  HTTPS / HTTP (JSON + Basic Auth)│
-                 ▼                                  ▼
-┌──────────────────────────────────────────────────────────────────────┐
-│                         BACKEND LAYER                                │
-│                                                                      │
-│   ┌──────────────────────────────────────────────────────────────┐   │
-│   │              Spring Boot REST API (:8080)                    │   │
-│   │  Security Filter Chain  ──►  TranslatorController            │   │
-│   │                                      │                       │   │
-│   │                                      ▼                       │   │
-│   │                          GeminiTranslationService            │   │
-│   └──────────────────────────────────────┼───────────────────────┘   │
-└──────────────────────────────────────────┼───────────────────────────┘
-                                           │  REST API (API Key)
-                                           ▼
-                         ┌──────────────────────────────────┐
-                         │        Google Gemini API         │
-                         │     (gemini-2.0-flash / Pro)     │
-                         └──────────────────────────────────┘
-
+  EXT --> SEC
+  MOB --> SEC
+  WEB --> SEC
+  PHP --> SEC
+  PY --> SEC
+  SEC --> RES
+  RES --> PROV
+  PROV -->|gemini| GEM
+  PROV -->|ollama| OLL
+  GEM -->|HTTPS + X-goog-api-key| GAPI
+  OLL -->|HTTP| OLLAMA
 ```
 
----
+## Diagramme de classes (backend)
 
-## Repository Structure
+```mermaid
+classDiagram
+  direction LR
 
-```text
+  class TranslatorResource {
+    -TranslationProvider translationService
+    +translate(request) ResponseEntity
+    +translateQuick(text, source, target) ResponseEntity
+  }
+
+  class TranslationProvider {
+    <<interface>>
+    +translate(request) TranslationResponse
+  }
+
+  class GeminiTranslationService {
+    -RestTemplate restTemplate
+    -String geminiApiUrl
+    -String geminiApiKey
+    +translate(request) TranslationResponse
+    -buildPrompt(request) String
+    -extractText(response) String
+  }
+
+  class OllamaTranslationService {
+    -RestTemplate restTemplate
+    -String ollamaUrl
+    -String model
+    +translate(request) TranslationResponse
+  }
+
+  class TranslationRequest {
+    -String text
+    -String sourceLanguage
+    -String targetLanguage
+  }
+
+  class TranslationResponse {
+    -String originalText
+    -String translatedText
+    -String sourceLanguage
+    -String targetLanguage
+  }
+
+  class SecurityConfig {
+    +filterChain(http) SecurityFilterChain
+    +userDetailsService(encoder) UserDetailsService
+  }
+
+  TranslatorResource --> TranslationProvider
+  TranslationProvider <|.. GeminiTranslationService
+  TranslationProvider <|.. OllamaTranslationService
+  TranslatorResource ..> TranslationRequest
+  TranslatorResource ..> TranslationResponse
+  TranslationProvider ..> TranslationResponse
+  SecurityConfig ..> TranslatorResource
+```
+
+## Structure du dépôt
+
+```
 TranslatorResources/
-├── translator-backend/                 # Spring Boot 3 REST API
-│   ├── src/
-│   │   ├── main/
-│   │   │   ├── java/org/idrisophie/translator/
-│   │   │   │   ├── config/             # Security, CORS, RestTemplate beans
-│   │   │   │   ├── controller/         # REST endpoints (/api/translate)
-│   │   │   │   ├── dto/                # Request / Response DTOs & validation
-│   │   │   │   ├── service/            # Gemini integration & prompt engineering
-│   │   │   │   └── TranslatorApplication.java
-│   │   │   └── resources/
-│   │   │       └── application.properties
-│   │   └── test/                       # Unit & integration tests
-│   ├── Dockerfile                      # Multi-stage Maven build -> JRE runtime
-│   ├── .dockerignore
-│   └── pom.xml
-│
-├── translator-frontend/                # React + Vite web client
-│   ├── src/                            # Components, API services, styles
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js
-│   ├── Dockerfile                      # Multi-stage Node build -> Nginx runtime
-│   └── .dockerignore
-│
-├── translator-extension/               # Chrome Extension (Manifest V3)
-│   ├── manifest.json                   # MV3 permissions & sidePanel config
-│   ├── sidepanel.html                  # Side panel UI
-│   ├── sidepanel.js                    # API client & state handling
-│   └── styles.css
-│
-├── docker-compose.yml                  # Full-stack container orchestration
+├── translator-backend/        Spring Boot : API REST, Basic Auth, Gemini / Ollama
+├── translator-react/          Client web React (Vite)
+├── chrome-extension/          Extension Chrome Manifest V3 (à adapter à votre dossier)
+├── clients/
+│   ├── php/                   Client PHP (cURL / flux natifs)
+│   ├── python/                Client Python (CLI + tests pytest)
+│   └── mobile/                Application React Native (Expo + tests Jest)
+├── docker-compose.yml         Backend + Ollama
 ├── .gitignore
 └── README.md
-
 ```
 
----
+## Prérequis
 
-## Technology Stack
+- Java 17 ou plus (testé avec Java 21 et 25)
+- Maven 3.8+
+- Node.js 18+ et npm
+- PHP 8.0+
+- Python 3.10+
+- Docker Desktop (facultatif, pour le déploiement en conteneur)
+- Ollama (facultatif, pour le LLM local)
+- Une clé Gemini gratuite : https://aistudio.google.com/app/apikey
 
-| Layer | Technologies |
-| --- | --- |
-| **Backend** | Java 21, Spring Boot 3, Spring Security (HTTP Basic), Spring Web (`RestTemplate`), Bean Validation, Maven |
-| **Frontend** | React 18, Vite, JavaScript (ES2023+), CSS3, Nginx (production serving) |
-| **Extension** | Chrome Extensions API (Manifest V3, `sidePanel`, `storage`), Fetch API |
-| **AI / LLM** | Google Gemini API (`gemini-2.0-flash`) via Google AI Studio |
-| **DevOps & Packaging** | Docker, Docker Compose, Multi-stage builds, Git |
+## Configuration
 
----
+Les secrets ne sont jamais écrits dans le code. Ils viennent de variables d'environnement.
 
-## Prerequisites
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `LLM_PROVIDER` | `gemini` ou `ollama` | `gemini` |
+| `GEMINI_API_KEY` | Clé API Gemini (requise si `gemini`) | aucun |
+| `OLLAMA_URL` | Adresse d'Ollama | `http://localhost:11434` |
+| `OLLAMA_MODEL` | Modèle Ollama | `qwen2.5:3b` |
+| `APP_USER` | Utilisateur Basic Auth | `translator` |
+| `APP_PASSWORD` | Mot de passe Basic Auth | `translator123` (à changer) |
 
-### For Local Development
+Le modèle Gemini se règle avec `gemini.model` dans `translator-backend/src/main/resources/application.properties`.
 
-* **Java Development Kit (JDK):** 17 or higher (tested with **Java 21**)
-* **Apache Maven:** 3.8+
-* **Node.js & npm:** Node.js 18+ (tested with **Node 20 LTS**)
-* **Google Chrome:** Latest version (for loading the Manifest V3 extension)
-* **Google Gemini API Key:** Generate a key from [Google AI Studio](https://aistudio.google.com/app/apikey)
-
-### For Containerized Deployment
-
-* **Docker Engine / Docker Desktop** (with WSL2 enabled on Windows)
-* **Docker Compose v2** (`docker compose`)
-
----
-
-## Configuration & Environment Variables
-
-Sensitive credentials and API keys are externalized via environment variables and excluded from version control (`.gitignore`) and image build contexts (`.dockerignore`).
-
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `GEMINI_API_KEY` | **Yes** | — | Google Gemini API key from Google AI Studio |
-| `GEMINI_MODEL` | No | `gemini-2.0-flash` | Target Gemini model identifier |
-| `APP_USER` | No | `translator` | HTTP Basic Auth username |
-| `APP_PASSWORD` | No | `translator123` | HTTP Basic Auth password |
-| `VITE_API_URL` | No | `http://localhost:8080` | Backend base URL injected into the React build |
-
-### Exporting Variables Locally
-
-```bash
-# Linux / macOS / Git Bash
-export GEMINI_API_KEY="your_actual_gemini_api_key"
-export APP_USER="translator"
-export APP_PASSWORD="translator123"
-
-```
-
+**Windows (PowerShell)** :
 ```powershell
-# Windows PowerShell
-$env:GEMINI_API_KEY="your_actual_gemini_api_key"
-$env:APP_USER="translator"
-$env:APP_PASSWORD="translator123"
-
+$env:GEMINI_API_KEY="votre_cle"
+$env:APP_PASSWORD="un-mot-de-passe-fort"
 ```
 
-### Spring Boot Properties (`application.properties`)
-
-```properties
-server.port=8080
-app.security.username=${APP_USER:translator}
-app.security.password=${APP_PASSWORD:translator123}
-gemini.api.key=${GEMINI_API_KEY}
-gemini.model=${GEMINI_MODEL:gemini-2.0-flash}
-
-```
-
----
-
-## Getting Started — Local Execution
-
-### 1. Clone the Repository
-
+**Linux / macOS** :
 ```bash
-git clone [https://github.com/idrisophie/TranslatorResource.git](https://github.com/idrisophie/TranslatorResource.git)
-cd TranslatorResource
-
+export GEMINI_API_KEY="votre_cle"
+export APP_PASSWORD="un-mot-de-passe-fort"
 ```
 
-### 2. Start the Backend Service
+## Lancer le backend
+
+### Option 1 : Maven (développement)
 
 ```bash
 cd translator-backend
 mvn clean spring-boot:run
-
 ```
 
-The API becomes available at `http://localhost:8080`.
+Le serveur écoute sur `http://localhost:8080`.
 
-### 3. Start the React Web Client
-
-Open a second terminal:
+### Option 2 : Ollama en local, sans clé Gemini
 
 ```bash
-cd translator-frontend
-npm install
-npm run dev
-
+ollama pull qwen2.5:3b
+cd translator-backend
+$env:LLM_PROVIDER="ollama"      # PowerShell ; sous bash : export LLM_PROVIDER=ollama
+mvn clean spring-boot:run
 ```
 
-Access the web interface at `http://localhost:5173`.
-
----
-
-## Chrome Extension Setup (Manifest V3)
-
-The Chrome extension provides a **Side Panel** experience so users can translate selected or typed English text into Darija without leaving their active browser tab.
-
-1. Open Google Chrome and navigate to `chrome://extensions`.
-2. Toggle **Developer mode** on (top-right corner).
-3. Click **Load unpacked** and select the `translator-extension/` directory.
-4. Pin **Translator Resources** to your Chrome toolbar and click its icon to open the **Side Panel**.
-5. Ensure the backend service is running on `http://localhost:8080` (or update the endpoint URL in the extension settings).
-
----
-
-## Containerization & Docker Deployment
-
-Both `translator-backend` and `translator-frontend` include dedicated `.dockerignore` files (`target/`, `node_modules/`, `dist/`, `.git/`, `.env*`) to minimize build context transfer and keep images lightweight.
-
-### Run the Full Stack with Docker Compose
-
-From the repository root (with `GEMINI_API_KEY` set in your shell or `.env` file):
+### Option 3 : Docker Compose (backend + Ollama)
 
 ```bash
-docker compose up --build -d
-
+docker compose up -d --build
+docker compose exec ollama ollama pull qwen2.5:3b
 ```
 
-### Service Endpoints in Docker
+Vérifiez l'état avec `docker compose ps`, et consultez les journaux avec `docker compose logs -f backend`.
 
-| Service | Container Port | Host URL | Description |
-| --- | --- | --- | --- |
-| `translator-backend` | `8080` | `http://localhost:8080` | Spring Boot REST API |
-| `translator-frontend` | `80` | `http://localhost:5173` (or `:80`) | React SPA served by Nginx |
+## Documentation de l'API
 
-### Useful Docker Operations
+- Swagger UI : http://localhost:8080/swagger-ui.html (bouton **Authorize**, identifiants `translator` / votre mot de passe)
+- OpenAPI brut : http://localhost:8080/v3/api-docs
 
-```bash
-# Check container status
-docker compose ps
+| Méthode | Route | Auth | Description |
+|---|---|---|---|
+| GET | `/` | Non | Vérifie que le serveur tourne |
+| POST | `/api/translate` | Basic | Traduit un texte (JSON) |
+| GET | `/api/translate/quick?text=...` | Basic | Traduction rapide depuis un navigateur |
 
-# Follow real-time logs
-docker compose logs -f
-
-# Rebuild a single service after code changes
-docker compose up --build -d translator-frontend
-
-# Stop and remove containers
-docker compose down
-
-```
-
----
-
-## API Reference
-
-All translation endpoints require **HTTP Basic Authentication**.
-
-### Endpoints Summary
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/` | None | Service health & availability check |
-| `POST` | `/api/translate` | Basic | Translate text payload (JSON body) |
-| `GET` | `/api/translate/quick?text=...` | Basic | Quick query-parameter translation |
-
-### `POST /api/translate`
-
-**Request Headers:**
-
-```http
-Content-Type: application/json
-Authorization: Basic dHJhbnNsYXRvcjp0cmFuc2xhdG9yMTIz
-
-```
-
-**Request Body:**
+Corps de la requête `POST /api/translate` :
 
 ```json
 {
-  "text": "Good morning, how are you doing today?",
+  "text": "Good morning, how are you?",
   "sourceLanguage": "English",
   "targetLanguage": "Moroccan Arabic Dialect (Darija)"
 }
-
 ```
 
-> *Note: `sourceLanguage` and `targetLanguage` are optional and default to `English` and `Moroccan Arabic Dialect (Darija)`.*
-
-**Success Response (`200 OK`):**
+Réponse (200) :
 
 ```json
 {
-  "originalText": "Good morning, how are you doing today?",
-  "translatedText": "صباح الخير، كيف داير اليوم؟",
+  "originalText": "Good morning, how are you?",
+  "translatedText": "...",
   "sourceLanguage": "English",
   "targetLanguage": "Moroccan Arabic Dialect (Darija)"
 }
-
 ```
 
-**cURL Example:**
+Codes d'erreur :
+
+| Code | Signification |
+|---|---|
+| 400 | Requête invalide (texte vide ou absent, JSON mal formé) |
+| 401 | Identifiants absents ou incorrects |
+| 500 | Clé Gemini manquante (provider `gemini`) |
+| 502 | Réponse inattendue du LLM |
+| 503 | LLM indisponible (surcharge ou quota) |
+
+Exemple avec cURL :
 
 ```bash
 curl -X POST http://localhost:8080/api/translate \
   -u translator:translator123 \
   -H "Content-Type: application/json" \
-  -d '{"text": "Good morning, how are you doing today?"}'
-
+  -d '{"text":"Good morning, how are you?"}'
 ```
 
-### HTTP Status Codes
+## Clients
 
-| Status Code | Meaning | Typical Cause |
-| --- | --- | --- |
-| `200` | OK | Translation completed successfully |
-| `400` | Bad Request | Empty or missing `text` field, malformed JSON |
-| `401` | Unauthorized | Missing or invalid Basic Auth credentials |
-| `404` | Not Found | Invalid endpoint path |
-| `503` | Service Unavailable | Upstream Gemini quota limit or temporary high demand |
+### Extension Chrome
 
----
+1. Ouvrez `chrome://extensions`, activez le **Mode développeur**.
+2. Cliquez sur **Charger l'extension non empaquetée** et choisissez le dossier de l'extension.
+3. Sélectionnez un texte en anglais puis faites un clic droit : « Traduire en Darija ». Le panneau latéral s'ouvre.
+4. Renseignez l'utilisateur et le mot de passe dans **Configuration API et Basic Auth**. Ils sont enregistrés dans le profil Chrome.
 
-## Quality Assurance & Testing
+Une fois le panneau ouvert, chaque sélection à la souris est traduite automatiquement. Le bouton **Écouter** lit la traduction.
 
-In alignment with software quality best practices, verify the system across API, UI, extension, and container layers:
+### Client web React
 
-| # | Test Scenario | Input / Action | Expected Result |
-| --- | --- | --- | --- |
-| 1 | Health check | `GET /` without auth | `200 OK` |
-| 2 | Valid translation | `POST /api/translate` with valid credentials & `text` | `200 OK` + Darija output |
-| 3 | Default language fallback | `POST /api/translate` with only `{"text": "..."}` | `200 OK` (EN → Darija) |
-| 4 | Quick GET translation | `GET /api/translate/quick?text=Hello` | `200 OK` + Darija output |
-| 5 | Unauthenticated access | `POST /api/translate` without `Authorization` header | `401 Unauthorized` |
-| 6 | Invalid credentials | `POST /api/translate` with wrong password | `401 Unauthorized` |
-| 7 | Validation: empty text | `POST /api/translate` with `{"text": ""}` | `400 Bad Request` |
-| 8 | Validation: missing field | `POST /api/translate` with `{}` | `400 Bad Request` |
-| 9 | Long paragraph input | Multi-sentence English text | `200 OK` coherent translation |
-| 10 | Unknown endpoint | `GET /api/unknown` | `404 Not Found` |
-| 11 | Multi-client E2E | Translate via React UI & Chrome Side Panel | Identical valid responses |
-| 12 | Containerized boot | `docker compose up --build -d` | Healthy backend & frontend containers |
-
----
-
-## Security & Production Considerations
-
-* **Secret Management:** Never commit `.env` files or API keys. Use secret managers or runtime environment injection in production environments.
-* **CORS Policy:** Restrict allowed origins in Spring Security / `@CrossOrigin` to explicit frontend domains and the extension ID (`chrome-extension://<EXTENSION_ID>`) instead of wildcard (`*`).
-* **Authentication Hardening:** Enforce HTTPS/TLS in production so Basic Auth headers are encrypted in transit, or migrate to short-lived JWT/OAuth2 tokens for browser clients.
-* **Resilience:** Google Gemini free-tier endpoints may return `503 Service Unavailable` under peak load; implement exponential backoff retries or model fallback if deploying for concurrent users.
-
----
-
-## Academic Context & Author
-
-* **Course:** Generative AI
-* **Program:** Master's in Software Quality (**MQL** — *Master Qualité du Logiciel*)
-* **Institution:** Faculty of Sciences Dhar El Mahraz (**FSDM**), Sidi Mohamed Ben Abdellah University, Fès, Morocco
-* **Supervisor:** Pr. El Habib Nfaoui
-* **Developer:** Mohammed El Idrissi El Amraoui
-
+```bash
+cd translator-react
+npm install
+npm run dev
 ```
 
+Ouvrez http://localhost:5173. Le backend doit tourner sur le port 8080.
+
+### Client PHP
+
+Prérequis : PHP 8.0+. Le client utilise les flux PHP natifs, l'extension cURL est facultative.
+
+```powershell
+cd clients\php
+Copy-Item config.example.php config.php
+$env:TRANSLATOR_PASSWORD="translator123"
+php -S localhost:8000
 ```
+
+Ouvrez http://localhost:8000/index.php.
+
+`config.php` est ignoré par Git. Il peut lire les variables `TRANSLATOR_URL`, `TRANSLATOR_USERNAME` et `TRANSLATOR_PASSWORD`.
+
+### Client Python
+
+```powershell
+cd clients\python
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-dev.txt
+$env:TRANSLATOR_PASSWORD="translator123"
+pytest
+python client.py "Good morning, how are you?" --speak
+```
+
+Options de la CLI :
+
+- `--listen` : dictée au micro (nécessite PyAudio)
+- `--speak` : lecture de la traduction à voix haute (gTTS)
+- `--source` et `--target` : langues
+- `--url` : adresse du backend
+
+Les tests (`pytest`) couvrent 7 cas : succès, en-tête Basic Auth, 401, 503, erreur réseau, texte vide et mot de passe manquant.
+
+### Application mobile (React Native, Expo)
+
+```powershell
+cd clients\mobile
+copy .env.example .env
+npm install
+npx expo install --fix
+npm test
+npx expo start
+```
+
+Dans `.env`, remplacez `192.168.1.10` par l'adresse IPv4 de votre PC (`ipconfig`). Le téléphone et le PC doivent être sur le même Wi-Fi, et le pare-feu doit autoriser le port 8080. Scannez le QR code avec **Expo Go**.
+
+Le mot de passe est saisi dans l'application. Il n'est ni écrit dans le code ni dans `.env`.
+
+Les tests (`npm test`) couvrent 4 cas : succès avec Basic Auth, 401, texte vide, backend injoignable.
+
+## Tests
+
+| Partie | Commande | Nombre de cas |
+|---|---|---|
+| Client Python | `pytest` (dans `clients/python`) | 7 |
+| Application mobile | `npm test` (dans `clients/mobile`) | 4 |
+| Backend | Collection Postman (cas 200, 400, 401, 404) et Swagger UI | manuel |
+
+## Sécurité
+
+- La clé Gemini et le mot de passe sont lus depuis les variables d'environnement.
+- Basic Auth protège `/api/translate/**`. Swagger UI et `/` restent publics.
+- `chrome.storage.local` conserve les identifiants de l'extension dans le profil du navigateur. Ce n'est pas un coffre-fort.
+- Le mot de passe Basic Auth est partagé par tous les clients. Pour une vraie mise en production, utilisez des jetons ou un fournisseur d'identité.
+
+## Limites connues
+
+- Les modèles Gemini gratuits renvoient parfois 503 en période de forte demande. Réessayez plus tard ou passez à `ollama`.
+- CORS est ouvert à toutes les origines (`*`) pour le développement. Restreignez-le avant un déploiement réel.
+- Le mot de passe par défaut `translator123` doit être changé pour toute utilisation réelle.
+- Pas de cache des traductions pour l'instant.
+
+## Contexte académique
+
+Mini Projet 2 : service web RESTful propulsé par un LLM.
+Master Qualité de Logiciel (MQL), FSDM, Fès.
+Encadrant : Pr. El Habib Nfaoui.
